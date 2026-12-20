@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Honey Ledger</title>
+<meta name="description" content="The Honey Ledger: our class reading ledger. Class totals, each reader’s books and suggestions, and weekly updates.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#fffdf7,#1a1208);
+  --surface:light-dark(#ffffff,#24190c);
+  --sunk:light-dark(#fbf1d9,#2e2111);
+  --ink:light-dark(#2b1a06,#f6ead2);
+  --muted:light-dark(#6e5634,#c9b48f);
+  --line:light-dark(#efe1bf,#3d2c16);
+  --honey:light-dark(#f7b52c,#c98a12);
+  --honey-ink:light-dark(#2b1a06,#1a1208);
+  --tab:light-dark(rgb(43 26 6/.12),rgb(26 18 8/.25));
+  --accent:light-dark(#2f5fd0,#8fb0ff);
+  --star:light-dark(#d98b00,#f7c14d);
+  --star-off:light-dark(#ead9b4,#4a3820);
+}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:1.05;margin:0}
+.wrap{max-width:1100px;margin:0 auto;padding-inline:20px}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+/* header band */
+header{background-color:var(--honey);color:var(--honey-ink);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='97' viewBox='0 0 56 97'%3E%3Cpath d='M28 0l28 16v32L28 64 0 48V16zM28 64l28 16v32M28 64L0 80v32' fill='none' stroke='%23000' stroke-opacity='.09' stroke-width='2'/%3E%3C/svg%3E");}
+header .wrap{padding-block:32px 0;display:grid;gap:24px}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:14px 28px}
+h1{font-size:clamp(38px,7vw,58px)}
+.tabs{display:flex;gap:4px;background:var(--tab);padding:4px;border-radius:14px}
+.tabs button{border:0;background:none;padding:10px 18px;min-height:44px;border-radius:10px;font:600 17px Fredoka,sans-serif;color:var(--honey-ink);opacity:.75;cursor:pointer}
+.tabs button[aria-selected=true]{background:#fff;color:#2b1a06;opacity:1;box-shadow:0 1px 3px rgb(0 0 0/.15)}
+.picker{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.picker label{font-weight:700}
+.picker select{font-size:17px;font-weight:700;background:#fff;color:#2b1a06;border:0;border-radius:10px;padding:10px 14px;min-height:44px;min-width:220px;box-shadow:0 1px 3px rgb(0 0 0/.15)}
+.figs{display:flex;flex-wrap:wrap;gap:12px 40px}
+.fig b{display:block;font:600 36px/1 Fredoka,sans-serif;font-variant-numeric:tabular-nums}
+.fig span{font-size:14px;font-weight:700;opacity:.75}
+
+/* shelf: the picture */
+.shelf-wrap{position:relative}
+.shelf{display:flex;align-items:flex-end;gap:3px;height:192px;padding:0 6px;border-bottom:14px solid #7a4a12;overflow-x:auto;overflow-y:hidden;scroll-behavior:smooth;scrollbar-width:thin;scrollbar-color:rgb(43 26 6/.35) transparent}
+.shelf-btn{position:absolute;top:70px;width:44px;height:44px;border:0;border-radius:50%;background:#fff;color:#2b1a06;font:600 22px/1 Fredoka,sans-serif;box-shadow:0 2px 6px rgb(0 0 0/.25);cursor:pointer;z-index:1}
+.shelf-btn.prev{left:-6px}.shelf-btn.next{right:-6px}
+@media(prefers-reduced-motion:reduce){.shelf{scroll-behavior:auto}}
+.spine{flex:none;width:34px;border-radius:3px 3px 0 0;box-shadow:inset -4px 0 0 rgb(0 0 0/.14),inset 0 6px 0 rgb(255 255 255/.18);
+  display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 0 5px;overflow:hidden}
+.spine span{flex:1;min-height:0;max-width:26px;writing-mode:vertical-rl;transform:rotate(180deg);font:600 10.5px/1.15 Fredoka,sans-serif;color:#fff;overflow:hidden;text-align:center}
+.spine img{flex:none;width:22px;aspect-ratio:2/3;object-fit:cover;border-radius:1px;box-shadow:0 0 0 1px rgb(255 255 255/.5)}
+.spine.ghost{opacity:.35}
+
+/* list */
+main .wrap{padding-block:28px 64px}
+.controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:8px}
+.controls h2{font-size:26px}
+.tools{display:flex;flex-wrap:wrap;gap:8px}
+input[type=search],.tools select{font-size:16px;background:var(--surface);border:2px solid var(--line);border-radius:10px;padding:8px 12px;min-height:44px}
+input[type=search]{width:min(260px,100%)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.chips button{border:2px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 14px;min-height:40px;font-size:14px;font-weight:700;cursor:pointer;color:var(--muted)}
+.chips button[aria-pressed=true]{background:var(--honey);border-color:var(--honey);color:var(--honey-ink)}
+ul{list-style:none;margin:0;padding:0}
+.book{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:4px 16px;padding:14px 0;border-bottom:2px solid var(--line);align-items:center}
+.cov{width:48px;aspect-ratio:2/3;border-radius:2px 5px 5px 2px;display:grid;place-items:center;font:600 18px Fredoka,sans-serif;color:#fff;box-shadow:inset 4px 0 0 rgb(0 0 0/.15);overflow:hidden}
+.cov.img{background:var(--sunk);box-shadow:0 1px 3px rgb(0 0 0/.25)}
+.cov img{width:100%;height:100%;object-fit:cover;display:block}
+.t{font-weight:700;font-size:17px;line-height:1.3}
+.a{color:var(--muted);font-size:15px}
+.why{color:var(--muted);font-size:14px;font-style:italic;margin-top:2px}
+.meta{display:flex;flex-direction:column;align-items:flex-end;gap:4px;text-align:right}
+.stars{color:var(--star);letter-spacing:1px;font-size:17px;white-space:nowrap}
+.stars i{font-style:normal;color:var(--star-off)}
+.tag{font-size:13px;font-weight:700;background:var(--sunk);border-radius:6px;padding:2px 8px;color:var(--muted);white-space:nowrap}
+.tag.read{background:var(--honey);color:var(--honey-ink)}
+.wish{margin-top:36px}
+.wish h2{font-size:22px;margin-bottom:4px}
+.empty{padding:40px 0;text-align:center;color:var(--muted)}
+.empty h2{font-size:24px;color:var(--ink);margin-bottom:8px}
+.subtabs{display:flex;gap:6px;margin-bottom:18px;border-bottom:2px solid var(--line)}
+.subtabs button{border:0;background:none;padding:10px 4px;margin-right:14px;min-height:44px;font:600 18px Fredoka,sans-serif;color:var(--muted);border-bottom:4px solid transparent;margin-bottom:-2px;cursor:pointer}
+.subtabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--honey)}
+.hint{color:var(--muted);margin:0 0 12px}
+.note{background:var(--sunk);border-left:6px solid var(--honey);border-radius:12px;padding:20px 24px;max-width:640px}
+.note h2{font-size:24px;margin-bottom:8px}
+.note p{margin:0;font-size:18px;line-height:1.5}
+.add-q{width:100%;max-width:520px;font-size:18px;padding:12px 14px;min-height:48px;background:var(--surface);border:2px solid var(--line);border-radius:12px;margin-bottom:8px}
+.add-row{display:grid;grid-template-columns:40px minmax(0,1fr);gap:8px 14px;padding:12px 0;border-bottom:2px solid var(--line);align-items:center}
+.add-row .cov{width:40px}
+.add-act{grid-column:2;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.pick{display:inline-flex;gap:2px}
+.pick button{width:40px;height:44px;border:0;background:none;font-size:26px;line-height:1;color:var(--star-off);cursor:pointer;padding:0}
+.pick button.on{color:var(--star)}
+.add-btn{border:0;border-radius:10px;background:var(--honey);color:var(--honey-ink);font:600 16px Fredoka,sans-serif;padding:10px 20px;min-height:44px;cursor:pointer}
+.add-btn:disabled{opacity:.5;cursor:default}
+.have{font-size:14px;font-weight:700;color:var(--muted)}
+.web{margin-top:14px}
+.find{border:2px solid var(--honey);background:var(--surface);color:var(--ink);border-radius:10px;padding:10px 18px;min-height:44px;font:600 16px Fredoka,sans-serif;cursor:pointer}
+.find:disabled{opacity:.6;cursor:default}
+#web-msg{margin:8px 0 0}
+.new-tag{font-size:12px;font-weight:700;background:var(--sunk);color:var(--muted);border-radius:6px;padding:2px 6px;margin-left:6px;vertical-align:2px}
+.nb{margin-top:20px;border:2px solid var(--line);border-radius:12px;padding:4px 16px;background:var(--surface)}
+.nb summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.nb-form{display:grid;gap:12px;padding:8px 0 16px;max-width:520px}
+.nb-form label{display:grid;gap:4px;font-weight:700}
+.nb-form input{font-size:16px;padding:10px 12px;min-height:44px;border:2px solid var(--line);border-radius:10px;background:var(--bg)}
+.nb-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.nb-row .lab{font-weight:700}
+.opt{font-weight:400;color:var(--muted)}
+.nb-series{display:grid;gap:6px}.nb-series>label{font-weight:700}
+.nb-series .nb-row input{flex:1 1 200px;font-size:16px;padding:10px 12px;min-height:44px;border:2px solid var(--line);border-radius:10px;background:var(--bg)}
+.lonely{border:2px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 16px;min-height:44px;font-weight:700;cursor:pointer;color:var(--muted)}
+.lonely[aria-pressed=true]{background:var(--honey);border-color:var(--honey);color:var(--honey-ink)}
+.saved{font-weight:700;color:var(--ink);min-height:1.5em}
+.rank{font:600 15px Fredoka,sans-serif;background:var(--honey);color:var(--honey-ink);border-radius:999px;min-width:30px;height:30px;display:grid;place-items:center}
+.up-h{font-size:26px;margin-bottom:8px}
+.feed{list-style:none;margin:0;padding:0}
+.feed li{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:4px 16px;padding:14px 0;border-bottom:2px solid var(--line)}
+.feed time{color:var(--muted);font-weight:700;font-size:15px}
+.feed .who{display:inline-block;margin-left:6px}
+@media(max-width:560px){.feed li{grid-template-columns:minmax(0,1fr)}}
+footer{color:var(--muted);font-size:14px;margin-top:24px}
+@media(max-width:560px){.book{grid-template-columns:40px minmax(0,1fr)}.cov{width:40px}.meta{grid-column:2;flex-direction:row;flex-wrap:wrap;align-items:center;text-align:left}.picker select{width:100%}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <h1>Honey Ledger</h1>
+      <div class="tabs" role="tablist">
+        <button role="tab" id="tab-class" aria-selected="true">Honey Ledger</button>
+        <button role="tab" id="tab-reader" aria-selected="false">Reader Ledger</button>
+        <button role="tab" id="tab-updates" aria-selected="false">Updates</button>
+      </div>
+    </div>
+    <div class="picker" id="picker" hidden>
+      <label for="who">Reader</label>
+      <select id="who"><option value="">Choose a reader</option></select>
+    </div>
+    <div class="figs" id="figs">
+      <div class="fig"><b id="f-series">–</b><span>series read</span></div>
+      <div class="fig"><b id="f-avg">–</b><span>average rating</span></div>
+      <div class="fig"><b id="f-read">–</b><span>books read</span></div>
+      <div class="fig"><b id="f-authors">–</b><span>authors read</span></div>
+      <div class="fig" id="fig-students"><b id="f-students">–</b><span>total readers</span></div>
+    </div>
+    <div class="shelf-wrap" id="shelf-wrap">
+      <button class="shelf-btn prev" id="shelf-prev" aria-label="Scroll shelf left" hidden>‹</button>
+      <div class="shelf" id="shelf" tabindex="0" aria-label="Bookshelf, scroll left or right"></div>
+      <button class="shelf-btn next" id="shelf-next" aria-label="Scroll shelf right" hidden>›</button>
+    </div>
+  </div>
+</header>
+<main>
+  <div class="wrap">
+    <section id="updates-view" hidden>
+      <h2 class="up-h">Updates</h2>
+      <ol id="feed" class="feed"></ol>
+      <div class="empty" id="feed-empty" hidden><h2>No updates yet</h2><p>New books, ratings and reading progress will be posted here.</p></div>
+    </section>
+    <div id="ledger-view">
+    <div class="subtabs" id="subtabs" role="tablist" hidden>
+      <button role="tab" id="sub-read" aria-selected="true">Books read</button>
+      <button role="tab" id="sub-sugg" aria-selected="false">Suggested</button>
+      <button role="tab" id="sub-add" aria-selected="false">Add books</button>
+    </div>
+    <section id="add-view" hidden>
+      <div class="note">
+        <h2>Finished a book?</h2>
+        <p>Please tell Student #17 the name of the book you’ve read and your rating for it. Your ledger will be updated at the end of the week.</p>
+      </div>
+      <div id="add-form" hidden>
+      <h2 class="up-h" id="add-h">Add a book</h2>
+      <p class="hint" id="add-hint">Type the title, pick your stars, then press Add.</p>
+      <input type="search" id="add-q" class="add-q" placeholder="Type the book title" aria-label="Type the book title" autocomplete="off">
+      <ul id="add-results"></ul>
+      <p class="hint" id="add-none" hidden>Not in the ledger yet. More books will show below.</p>
+      <div class="web" id="web" hidden>
+        <p class="hint" id="web-msg" role="status"></p>
+        <ul id="web-results"></ul>
+      </div>
+      <details class="nb" id="nb">
+        <summary>Can’t find it? Add a new book</summary>
+        <form id="nb-form" class="nb-form">
+          <label>Title<input id="nb-title" maxlength="120" required></label>
+          <label>Author <span class="opt">(optional)</span><input id="nb-author" maxlength="120"></label>
+          <div class="nb-series">
+            <label for="nb-series">Series</label>
+            <div class="nb-row">
+              <input id="nb-series" list="series-list" maxlength="120" placeholder="Type the series" autocomplete="off">
+              <button type="button" class="lonely" id="nb-lonely" aria-pressed="false">Lonely book</button>
+            </div>
+            <datalist id="series-list"></datalist>
+            <span class="opt" id="nb-series-note">Pick or type the series, or press Lonely book if it isn’t part of one.</span>
+          </div>
+          <div class="nb-row"><span class="lab">Your stars</span><span class="pick" data-book="__new"></span></div>
+          <button type="submit" class="add-btn">Add book</button>
+        </form>
+      </details>
+      <p class="saved" id="add-msg" role="status"></p>
+      </div>
+    </section>
+    <div class="controls" id="controls">
+      <h2 id="list-h">Class books</h2>
+      <div class="tools" id="tools">
+        <input type="search" id="q" placeholder="Search title, author, reader or book" aria-label="Search title, author, reader or book">
+        <select id="sort" aria-label="Sort">
+          <option value="title">Title A–Z</option>
+          <option value="author">Author A–Z</option>
+          <option value="rating">Top rated</option>
+          <option value="new">Newest added</option>
+        </select>
+      </div>
+    </div>
+    <p class="saved" id="add-msg-read" role="status"></p>
+    <div class="chips" id="chips"></div>
+    <ul id="list"></ul>
+    <div class="empty" id="empty" hidden></div>
+    <section class="wish" id="wish" hidden>
+      <h2>Wish list</h2>
+      <ul id="wish-list"></ul>
+    </section>
+    </div>
+    <footer id="foot">Loading the ledger…</footer>
+  </div>
+</main>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const COLORS = ['#c0392b','#2f5fd0','#1e8a5a','#8e44ad','#d35400','#127c8c','#b8336a','#5d6d1e','#9a5b12','#3b4cc0'];
+  const hue = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return COLORS[h % COLORS.length]; };
+  const initials = t => String(t).replace(/^(the|a|an)\s+/i,'').split(/\s+/).slice(0,2).map(w => w[0] || '').join('').toUpperCase();
+  const coverOk = c => /^covers\/[a-z0-9-]+\.(jpg|png|webp)$/.test(String(c || ''));
+  const key = v => String(v || '').trim().toLowerCase();
+  const bare = t => String(t || '').replace(/^(the|a|an)\s+/i, '');
+  const cmp = (a, b) => String(a).localeCompare(String(b));
+  const stars = r => { r = Math.max(0, Math.min(5, Math.round(Number(r) || 0))); return r ? '★'.repeat(r) + '<i>' + '★'.repeat(5 - r) + '</i>' : ''; };
+  const store = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+  const recall = k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
+
+  let dbRef = null, picks = {}, busy = false, sampler = null, webOk = false, web = {q: '', list: [], loading: false}, webCtl = null, webTimer = 0;
+  const webCache = new Map();
+  let books = [], readers = [], reads = [], updates = [], suggs = [], sub = 'read', studentsSetting = NaN, loaded = false, genre = '';
+  const HASH = {class: '#class', reader: '#readers', updates: '#updates'};
+  const fromHash = () => Object.keys(HASH).find(k => HASH[k] === location.hash);
+  let view = fromHash() || (['reader', 'updates'].includes(recall('honey-tab')) ? recall('honey-tab') : 'class');
+  let who = recall('honey-reader');
+
+  const shelfBooks = () => books.filter(b => b.shelf !== 'wish' && b.shelf !== 'reader');
+  const byId = () => Object.fromEntries(books.map(b => [b.id, b]));
+
+  // The rows the current tab is about: class-read books, or one reader's books with their own rating.
+  // Class view: every shelf book plus every book any reader has read, with readers' counts summed and ratings averaged.
+  function classBooks() {
+    const names = Object.fromEntries(readers.map(r => [r.id, r.name]));
+    const agg = {};
+    for (const r of reads) {
+      if (!names[r.reader]) continue;
+      const a = agg[r.book] ||= {who: [], count: 0, ratings: []};
+      a.who.push(names[r.reader]);
+      a.count += Number(r.count) > 0 ? Number(r.count) : 1;
+      if (Number(r.rating) > 0) a.ratings.push(Number(r.rating));
+    }
+    return books.filter(b => b.shelf !== 'wish' && (b.shelf !== 'reader' || agg[b.id])).map(b => {
+      const a = agg[b.id];
+      if (!a) return b;
+      const rating = b.rating || (a.ratings.length ? a.ratings.reduce((x, y) => x + y, 0) / a.ratings.length : 0);
+      return {...b, who: a.who.sort(cmp), classCount: a.count, rating};
+    });
+  }
+  const classRead = b => b.read === true || b.who?.length > 0;
+  function current() {
+    if (view === 'class') return classBooks().filter(classRead);
+    if (!who) return [];
+    const m = byId();
+    return reads.filter(r => r.reader === who && m[r.book]).map(r => ({...m[r.book], rating: r.rating, count: r.count, next: r.next, added: r.date || m[r.book].added}));
+  }
+
+  function figures() {
+    const rd = current();
+    $('f-series').textContent = new Set(rd.map(b => key(b.series)).filter(Boolean)).size;
+    $('f-read').textContent = rd.reduce((n, b) => n + (view === 'class' ? (b.classCount || 1) : (Number(b.count) > 0 ? Number(b.count) : 1)), 0);
+    $('f-authors').textContent = new Set(rd.map(b => key(b.author)).filter(Boolean)).size;
+    const rated = rd.map(b => Number(b.rating) || 0).filter(r => r > 0);
+    $('f-avg').textContent = rated.length ? (rated.reduce((a, b) => a + b, 0) / rated.length).toFixed(1) + ' ★' : '–';
+    const n = readers.length || studentsSetting;
+    $('f-students').textContent = Number.isFinite(n) && n > 0 ? n : '–';
+    $('fig-students').hidden = view !== 'class';
+    const hts = [158, 176, 146, 168, 184, 152, 164, 180];
+    const pick = (view === 'class' ? classBooks() : rd).slice().sort((a, b) => cmp(b.added || '', a.added || ''));
+    $('shelf').innerHTML = pick.length
+      ? pick.map((b, i) => `<div class="spine" style="height:${hts[i % hts.length]}px;background:${hue(b.title)}"><span>${esc(b.title)}</span>${coverOk(b.cover) ? `<img src="${esc(b.cover)}" alt="">` : ''}</div>`).join('')
+      : hts.concat(hts).map((h, i) => `<div class="spine ghost" style="height:${h}px;background:${COLORS[i % COLORS.length]}"></div>`).join('');
+    requestAnimationFrame(() => arrows());
+  }
+
+  function fillPicker() {
+    const sel = $('who'), list = readers.slice().sort((a, b) => (Number(a.order) || 999) - (Number(b.order) || 999) || a.name.localeCompare(b.name, undefined, {numeric: true}));
+    if (who && readers.length && !readers.some(r => r.id === who)) who = '';
+    sel.innerHTML = `<option value="">${readers.length ? 'Choose a reader' : 'No readers yet'}</option>` +
+      list.map(r => `<option value="${esc(r.id)}"${r.id === who ? ' selected' : ''}>${esc(r.name)}</option>`).join('');
+  }
+
+  const row = b => `<li class="book">
+      ${coverOk(b.cover) ? `<div class="cov img"><img src="${esc(b.cover)}" alt="" loading="lazy"></div>` : `<div class="cov" style="background:${hue(b.title)}">${esc(initials(b.title))}</div>`}
+      <div><div class="t">${esc(b.title)}</div><div class="a">${esc(b.author)}${b.series && b.series !== b.title ? ' · ' + esc(b.series) : ''}</div>${view === 'reader' && b.next ? `<div class="why">Next up: ${esc(b.next)}</div>` : b.why ? `<div class="why">${esc(b.why)}</div>` : ''}</div>
+      <div class="meta">${b.rating ? `<span class="stars" aria-label="${esc(Math.round(Number(b.rating) * 10) / 10)} of 5 stars">${stars(b.rating)}</span>` : ''}${view === 'class' && b.who?.length ? `<span class="tag read" title="${esc(b.who.join(', '))}">Read by ${b.who.length === 1 ? esc(b.who[0]) : b.who.length + ' readers'}</span>` : view === 'class' && b.read === true ? '<span class="tag read">Read</span>' : ''}${view === 'class' && b.classCount > 1 ? `<span class="tag">${esc(b.classCount)} books read</span>` : ''}${view === 'reader' && Number(b.count) > 0 ? `<span class="tag read">${esc(b.count)}${Number(b.total) > 0 ? ' of ' + esc(b.total) : ''} read</span>` : ''}${b.genre ? `<span class="tag">${esc(b.genre)}</span>` : ''}${view === 'class' && Number(b.copies) > 1 ? `<span class="tag">${esc(b.copies)} copies</span>` : ''}</div>
+    </li>`;
+
+  function render() {
+    $('tab-class').setAttribute('aria-selected', view === 'class');
+    $('tab-reader').setAttribute('aria-selected', view === 'reader');
+    $('tab-updates').setAttribute('aria-selected', view === 'updates');
+    const up = view === 'updates';
+    $('figs').hidden = up; $('shelf-wrap').hidden = up;
+    $('updates-view').hidden = !up; $('ledger-view').hidden = up;
+    $('picker').hidden = view !== 'reader';
+    if (up) { feed(); return; }
+    const rv = view === 'reader';
+    $('subtabs').hidden = !rv;
+    $('sub-read').setAttribute('aria-selected', sub === 'read');
+    $('sub-sugg').setAttribute('aria-selected', sub === 'sugg');
+    $('sub-add').setAttribute('aria-selected', sub === 'add');
+    const adding = rv && sub === 'add';
+    $('add-view').hidden = !adding;
+    for (const id of ['controls', 'chips', 'list', 'empty']) $(id).hidden = adding;
+    if (adding) { figures(); $('wish').hidden = true; addView(); return; }
+    if (rv && sub === 'sugg') { figures(); suggested(); return; }
+    $('tools').hidden = false;
+    $('add-msg-read').textContent = view === 'reader' && sub === 'read' ? $('add-msg').textContent : '';
+    $('picker').hidden = view !== 'reader';
+    figures();
+    const name = readers.find(r => r.id === who)?.name;
+    $('list-h').textContent = view === 'class' ? 'Class books' : name ? 'Books read by ' + name : 'Reader books';
+    const src = view === 'class' ? classBooks() : current();
+
+    const gs = [...new Set(src.map(b => b.genre).filter(Boolean))].sort();
+    if (genre && !gs.includes(genre)) genre = '';
+    $('chips').innerHTML = gs.length > 1 ? ['', ...gs].map(g => `<button data-g="${esc(g)}" aria-pressed="${g === genre}">${g ? esc(g) : 'All'}</button>`).join('') : '';
+
+    const q = $('q').value.trim().toLowerCase(), sort = $('sort').value;
+    const names = Object.fromEntries(readers.map(r => [r.id, r.name]));
+    const readBy = {};
+    for (const r of reads) if (names[r.reader]) (readBy[r.book] ||= []).push(names[r.reader]);
+    const rows = src.filter(b => (!genre || b.genre === genre) && (!q || [b.title, b.author, b.series || '', ...(readBy[b.id] || [])].join(' ').toLowerCase().includes(q)));
+    rows.sort(sort === 'author' ? (a, b) => cmp(a.author, b.author) || cmp(bare(a.title), bare(b.title))
+      : sort === 'rating' ? (a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0) || cmp(bare(a.title), bare(b.title))
+      : sort === 'new' ? (a, b) => cmp(b.added || '', a.added || '')
+      : (a, b) => cmp(bare(a.title), bare(b.title)));
+    $('list').innerHTML = rows.map(row).join('');
+
+    const e = $('empty');
+    let msg = '';
+    if (loaded) {
+      if (view === 'reader' && !readers.length) msg = '<h2>No readers yet</h2><p>Student names will appear in the dropdown once they are added.</p>';
+      else if (view === 'reader' && !who) msg = '<h2>Pick a reader</h2><p>Choose a reader above to see their books.</p>';
+      else if (!src.length) msg = view === 'class' ? '<h2>No class books yet</h2><p>Books will appear here as readers log them.</p>' : `<h2>No books yet</h2><p>Books read by ${esc(name)} will appear here at the weekly update.</p>`;
+      else if (!rows.length) msg = '<p>No books match that search.</p>';
+    }
+    e.hidden = !msg; e.innerHTML = msg;
+
+    const w = books.filter(b => b.shelf === 'wish').sort((a, b) => cmp(bare(a.title), bare(b.title)));
+    $('wish').hidden = view !== 'class' || !w.length;
+    $('wish-list').innerHTML = view === 'class' ? w.map(row).join('') : '';
+  }
+
+  const shelf = $('shelf');
+  const arrows = () => {
+    const max = shelf.scrollWidth - shelf.clientWidth;
+    $('shelf-prev').hidden = shelf.scrollLeft <= 2;
+    $('shelf-next').hidden = shelf.scrollLeft >= max - 2;
+  };
+  const nudge = d => shelf.scrollBy({left: d * shelf.clientWidth * 0.8});
+  $('shelf-prev').addEventListener('click', () => nudge(-1));
+  $('shelf-next').addEventListener('click', () => nudge(1));
+  shelf.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') { e.preventDefault(); nudge(-1); } else if (e.key === 'ArrowRight') { e.preventDefault(); nudge(1); } });
+  shelf.addEventListener('scroll', arrows, {passive: true});
+  const shelfRO = new ResizeObserver(arrows); shelfRO.observe(shelf);
+  const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const slug = t => String(t).toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+  const pickHTML = k => [1, 2, 3, 4, 5].map(n => `<button type="button" data-n="${n}" class="${(picks[k] || 0) >= n ? 'on' : ''}" aria-label="${n} star${n > 1 ? 's' : ''}" aria-pressed="${picks[k] === n}">★</button>`).join('');
+
+  function addView() {
+    if ($('add-form').hidden) return;
+    const name = readers.find(r => r.id === who)?.name;
+    $('add-h').textContent = name ? name + ', add a book' : 'Add a book';
+    $('add-hint').textContent = name ? 'Type the title, pick your stars, then press Add.' : 'First choose your name in the Reader box above.';
+    const q = $('add-q').value.trim().toLowerCase();
+    const mine = new Set(reads.filter(r => r.reader === who).map(r => r.book));
+    const list = !q ? [] : books.filter(b => b.shelf !== 'wish' && [b.title, b.series || ''].join(' ').toLowerCase().includes(q))
+      .sort((a, b) => cmp(bare(a.title), bare(b.title)));
+    $('add-results').innerHTML = list.map(b => `<li class="add-row">
+      ${coverOk(b.cover) ? `<div class="cov img"><img src="${esc(b.cover)}" alt="" loading="lazy"></div>` : `<div class="cov" style="background:${hue(b.title)}">${esc(initials(b.title))}</div>`}
+      <div><div class="t">${esc(b.title)}</div><div class="a">${esc(b.author)}${b.series && b.series !== b.title ? (b.author ? ' · ' : '') + esc(b.series) : ''}</div></div>
+      <div class="add-act"><span class="pick" data-book="${esc(b.id)}">${pickHTML(b.id)}</span>
+      <button type="button" class="add-btn" data-add="${esc(b.id)}" ${!who || busy ? 'disabled' : ''}>${mine.has(b.id) ? 'Save rating' : 'Add'}</button>
+      ${mine.has(b.id) ? '<span class="have">Already in your books</span>' : ''}</div>
+    </li>`).join('');
+    $('add-none').hidden = !q || list.length > 0;
+    $('add-none').textContent = sampler && q.length >= 3 ? 'Not in the ledger yet. More books will show below.' : 'Not in the ledger yet. Keep typing, or add it as a new book below.';
+    webView($('add-q').value.trim());
+    document.querySelector('.pick[data-book="__new"]').innerHTML = pickHTML('__new');
+    const ser = [...new Set(books.map(b => b.series).filter(Boolean))].sort(cmp);
+    $('series-list').innerHTML = ser.map(x => `<option value="${esc(x)}"></option>`).join('');
+  }
+
+  async function saveRead(bookId, title, rating) {
+    const name = readers.find(r => r.id === who)?.name;
+    const id = who + '--' + bookId, had = reads.find(r => r.reader === who && r.book === bookId);
+    const data = {reader: who, book: bookId, date: today()};
+    if (rating) data.rating = rating;
+    if (had) await dbRef.doc('reads/' + id).update(data); else await dbRef.doc('reads/' + id).set(data);
+    const at = Date.now();
+    await dbRef.doc('updates/' + today() + '-' + id + '-' + at).set({date: today(), at, reader: who,
+      text: (had ? 'Rated ' : 'Read ') + title + (rating ? ', ' + rating + ' star' + (rating > 1 ? 's' : '') : '') + '.'});
+    return name;
+  }
+
+  async function ensureBook(title, author, series) {
+    let book = books.find(b => key(b.title) === key(title) && (!author || !b.author || key(b.author) === key(author)));
+    if (book) return book;
+    let id = slug(title) || 'book', i = 2;
+    while (books.some(b => b.id === id)) id = slug(title) + '-' + i++;
+    const data = {title, author: author || '', shelf: 'reader', added: today()};
+    if (series) data.series = series;
+    await dbRef.doc('books/' + id).set(data);
+    return {id, ...data};
+  }
+
+  function webView(q) {
+    $('web').hidden = q.length < 3 || !sampler;
+    if (web.q !== q) { $('web-results').innerHTML = ''; return; }
+    const mine = new Set(reads.filter(r => r.reader === who).map(r => r.book));
+    const shown = new Set(books.filter(b => b.shelf !== 'wish' && [b.title, b.series || ''].join(' ').toLowerCase().includes(q.toLowerCase())).map(b => b.id));
+    $('web-results').innerHTML = web.list.map((x, i) => {
+      const have = books.find(b => key(b.title) === key(x.title) && (!b.author || key(b.author) === key(x.author)));
+      if (have && shown.has(have.id)) return '';
+      const k = 'web:' + i, owned = have && mine.has(have.id);
+      return `<li class="add-row">
+      <div class="cov" style="background:${hue(x.title)}">${esc(initials(x.title))}</div>
+      <div><div class="t">${esc(x.title)}${have ? '' : '<span class="new-tag">New</span>'}</div><div class="a">${esc(x.author)}${x.series ? ' · ' + esc(x.series) : ' · Lonely book'}</div></div>
+      <div class="add-act"><span class="pick" data-book="${k}">${pickHTML(k)}</span>
+      <button type="button" class="add-btn" data-web="${i}" ${!who || busy ? 'disabled' : ''}>${owned ? 'Save rating' : 'Add'}</button>
+      ${owned ? '<span class="have">Already in your books</span>' : ''}</div>
+    </li>`;
+    }).join('');
+  }
+
+  async function findBooks() {
+    const q = $('add-q').value.trim();
+    if (q.length < 3 || !sampler) return;
+    if (webCache.has(key(q))) { web = {q, list: webCache.get(key(q)), loading: false}; $('web-msg').textContent = web.list.length ? 'More books from everywhere. Check the author before adding.' : 'No other books found. Try a different spelling, or add it as a new book below.'; webView(q); return; }
+    webCtl?.abort(); const ctl = webCtl = new AbortController();
+    web = {q, list: [], loading: true}; webView(q);
+    $('web-msg').textContent = 'Searching all books…';
+    try {
+      const out = await sampler.json('A student is looking up a book by its title. Find real, published books whose title matches or closely matches: "' + q.replace(/"/g, "'").slice(0, 120) + '". ' +
+        'Prefer books for children and young readers when titles are shared. Return only JSON in this shape: {"books":[{"title":"...","author":"...","series":"series name or null"}]}. ' +
+        'Give up to 8 books, best match first. Use each book\'s own title, not the series name. Only include books you are confident exist; return {"books":[]} if none.',
+        webOk ? {webSearch: true, modelTier: 'default', signal: ctl.signal} : {modelTier: 'default', signal: ctl.signal});
+      if (ctl !== webCtl) return;
+      const clean = v => typeof v === 'string' ? v.trim().slice(0, 120) : '';
+      const list = (Array.isArray(out?.books) ? out.books : []).map(b => ({title: clean(b?.title), author: clean(b?.author), series: clean(b?.series)}))
+        .filter(b => b.title && !/^null$/i.test(b.title)).map(b => ({...b, series: /^(null|none|n\/a)$/i.test(b.series) ? '' : b.series})).slice(0, 8);
+      web = {q, list, loading: false}; webCache.set(key(q), list);
+      $('web-msg').textContent = list.length ? 'More books from everywhere. Check the author before adding.' : 'No other books found. Try a different spelling, or add it as a new book below.';
+    } catch (err) {
+      if (ctl !== webCtl || err?.name === 'AbortError') return;
+      web = {q, list: [], loading: false};
+      $('web-msg').textContent = err?.code === 'not_granted' ? 'Searching all books is turned off on this device.' : err?.code === 'rate_limited' ? 'Too many searches right now. Try again in a minute.' : 'Could not search right now. Try again, or add it as a new book below.';
+    }
+    webView($('add-q').value.trim());
+  }
+
+  async function doAdd(fn) {
+    if (!who) { $('add-msg').textContent = 'Choose your name in the Reader box first.'; return; }
+    if (!dbRef) { $('add-msg').textContent = 'Sign in to claude.ai to add books.'; return; }
+    busy = true; addView(); $('add-msg').textContent = 'Saving…';
+    try {
+      const msg = await fn();
+      $('add-msg').textContent = msg;
+      $('add-q').value = '';
+    } catch (err) {
+      $('add-msg').textContent = 'Could not save. Ask your teacher to check that this device can edit the Honey Ledger.';
+    }
+    busy = false; render();
+  }
+
+  $('web-results').addEventListener('click', e => {
+    const b = e.target.closest('button[data-web]'); if (!b) return;
+    const x = web.list[Number(b.dataset.web)]; if (!x) return;
+    const rating = picks['web:' + b.dataset.web] || 0;
+    doAdd(async () => {
+      const book = await ensureBook(x.title, x.author, x.series);
+      const n = await saveRead(book.id, book.title, rating);
+      web = {q: '', list: [], loading: false}; sub = 'read';
+      return book.title + ' is in ' + n + '’s books.';
+    });
+  });
+  $('add-results').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.add) {
+      const book = books.find(x => x.id === b.dataset.add); if (!book) return;
+      doAdd(async () => { const n = await saveRead(book.id, book.title, picks[book.id] || 0); sub = 'read'; return book.title + ' is in ' + n + '’s books.'; });
+    }
+  });
+  document.addEventListener('click', e => {
+    const b = e.target.closest('.pick button'); if (!b) return;
+    const k = b.parentElement.dataset.book, n = Number(b.dataset.n);
+    picks[k] = picks[k] === n ? 0 : n;
+    b.parentElement.innerHTML = pickHTML(k);
+  });
+  $('add-q').addEventListener('input', () => {
+    $('add-msg').textContent = ''; if (!$('nb').open) $('nb-title').value = $('add-q').value.trim();
+    clearTimeout(webTimer); webCtl?.abort(); webCtl = null; web = {q: '', list: [], loading: false};
+    $('web-msg').textContent = $('add-q').value.trim().length >= 3 && sampler ? 'Searching all books…' : '';
+    addView();
+    if ($('add-q').value.trim().length >= 3) webTimer = setTimeout(findBooks, 900);
+  });
+  $('nb-lonely').addEventListener('click', () => {
+    const on = $('nb-lonely').getAttribute('aria-pressed') !== 'true';
+    $('nb-lonely').setAttribute('aria-pressed', on);
+    $('nb-series').disabled = on; if (on) $('nb-series').value = '';
+    $('nb-series-note').textContent = on ? 'This book isn’t part of a series.' : 'Pick or type the series, or press Lonely book if it isn’t part of one.';
+  });
+  $('nb-series').addEventListener('input', () => { $('nb-series-note').textContent = 'Pick or type the series, or press Lonely book if it isn’t part of one.'; });
+  $('nb-form').addEventListener('submit', e => {
+    e.preventDefault();
+    const title = $('nb-title').value.trim(), author = $('nb-author').value.trim(), series = $('nb-series').value.trim();
+    if (!title) return;
+    const lonely = $('nb-lonely').getAttribute('aria-pressed') === 'true';
+    if (!series && !lonely) { $('nb-series-note').textContent = 'Type the series, or press Lonely book.'; $('nb-series').focus(); return; }
+    doAdd(async () => {
+      const book = await ensureBook(title, author, series);
+      const n = await saveRead(book.id, book.title, picks.__new || 0);
+      $('nb-form').reset(); $('nb-lonely').setAttribute('aria-pressed', 'false'); $('nb-series').disabled = false; $('nb').open = false; sub = 'read';
+      return book.title + ' is in ' + n + '’s books.';
+    });
+  });
+
+  function suggested() {
+    const name = readers.find(r => r.id === who)?.name;
+    $('list-h').textContent = name ? 'Suggested for ' + name : 'Suggested';
+    $('tools').hidden = true; $('chips').innerHTML = ''; $('wish').hidden = true;
+    const list = who ? suggs.filter(x => x.reader === who).sort((a, b) => (Number(a.rank) || 99) - (Number(b.rank) || 99)) : [];
+    $('list').innerHTML = list.map(x => `<li class="book">
+      ${coverOk(x.cover) ? `<div class="cov img"><img src="${esc(x.cover)}" alt="" loading="lazy"></div>` : `<div class="cov" style="background:${hue(x.title)}">${esc(initials(x.title))}</div>`}
+      <div><div class="t">${esc(x.title)}</div><div class="a">${esc(x.author)}${Number(x.total) > 0 ? ' · ' + esc(x.total) + ' books' : ''}</div>${x.why ? `<div class="why">${esc(x.why)}</div>` : ''}${x.start ? `<div class="a">Start with: ${esc(x.start)}</div>` : ''}</div>
+      <div class="meta">${Number(x.rank) > 0 ? `<span class="rank" aria-label="Suggestion ${esc(x.rank)}">${esc(x.rank)}</span>` : ''}</div>
+    </li>`).join('');
+    const e = $('empty');
+    const msg = !loaded ? '' : !readers.length ? '<h2>No readers yet</h2>' : !who ? '<h2>Pick a reader</h2><p>Choose a reader above to see books picked for them.</p>' : !list.length ? `<h2>No suggestions yet</h2><p>Suggestions for ${esc(name)} will appear here, picked from the books they have enjoyed.</p>` : '';
+    e.hidden = !msg; e.innerHTML = msg;
+  }
+  function feed() {
+    const names = Object.fromEntries(readers.map(r => [r.id, r.name]));
+    const list = updates.slice().sort((a, b) => cmp(b.date || '', a.date || '') || (Number(b.at) || 0) - (Number(a.at) || 0));
+    const fmt = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '') ? new Date(d + 'T12:00:00').toLocaleDateString(undefined, {month: 'short', day: 'numeric', year: 'numeric'}) : '';
+    $('feed').innerHTML = list.map(u => `<li><time>${esc(fmt(u.date))}</time><div>${esc(u.text)}${names[u.reader] ? `<span class="tag who">${esc(names[u.reader])}</span>` : ''}</div></li>`).join('');
+    $('feed-empty').hidden = !loaded || list.length > 0;
+  }
+  const go = v => { view = v; store('honey-tab', v); history.replaceState(null, '', HASH[v]); render(); };
+  $('tab-class').addEventListener('click', () => go('class'));
+  $('tab-reader').addEventListener('click', () => go('reader'));
+  $('tab-updates').addEventListener('click', () => go('updates'));
+  $('sub-read').addEventListener('click', () => { sub = 'read'; $('add-msg').textContent = ''; render(); });
+  $('sub-sugg').addEventListener('click', () => { sub = 'sugg'; render(); });
+  $('sub-add').addEventListener('click', () => { sub = 'add'; $('add-msg').textContent = ''; render(); });
+  addEventListener('hashchange', () => { const v = fromHash(); if (v) { view = v; render(); } });
+  $('who').addEventListener('change', e => { who = e.target.value; store('honey-reader', who); render(); });
+  $('q').addEventListener('input', render);
+  $('sort').addEventListener('change', render);
+  $('chips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; genre = b.dataset.g; render(); });
+
+  render();
+  (async () => {
+    try {
+      const res = await fetch('data.json', {cache: 'no-cache'});
+      if (!res.ok) throw new Error(res.status);
+      const d = await res.json();
+      const arr = v => Array.isArray(v) ? v : [];
+      books = arr(d.books).filter(b => b && b.id && b.title);
+      readers = arr(d.readers).filter(r => r && r.id && r.name).map(r => ({...r, name: /^\d+$/.test(String(r.name).trim()) ? 'Student ' + String(r.name).trim() : String(r.name)}));
+      reads = arr(d.reads).filter(r => r && r.reader && r.book);
+      suggs = arr(d.suggestions).filter(x => x && x.reader && x.title);
+      updates = arr(d.updates).filter(u => u && u.text);
+      studentsSetting = Number(d.settings?.students);
+      loaded = true;
+      $('foot').textContent = /^\d{4}-\d{2}-\d{2}$/.test(d.updated || '') ? 'Last updated ' + new Date(d.updated + 'T12:00:00').toLocaleDateString(undefined, {month: 'long', day: 'numeric', year: 'numeric'}) + '.' : '';
+      fillPicker(); render();
+    } catch (err) {
+      $('foot').textContent = 'Could not load the ledger right now. Try refreshing the page.';
+    }
+  })();
+}
+</script>
+</body>
+</html>
